@@ -380,10 +380,41 @@ body {
   border-left: 5px solid #764ba2;
 }
 
-.day-detail h4 {
-  color: #764ba2;
+.day-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.day-detail-header h4 {
+  color: #764ba2;
   font-size: 1rem;
+  margin-bottom: 0;
+}
+
+.favorite-btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: #edf2f7;
+  color: #4a5568;
+}
+
+.favorite-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.favorite-btn.favorited {
+  background: linear-gradient(135deg, #fc8181 0%, #f56565 100%);
+  color: white;
 }
 
 .day-detail .q-text {

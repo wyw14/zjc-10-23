@@ -20,6 +20,13 @@
       >
         历史记录
       </button>
+      <button
+        class="tab-btn"
+        :class="{ active: currentTab === 'favorites' }"
+        @click="currentTab = 'favorites'; favoritesRefresh++"
+      >
+        ❤️ 我的收藏
+      </button>
     </div>
 
     <div v-if="loading || !todayData" class="loading">加载中...</div>
@@ -33,10 +40,18 @@
 
     <HistoryView
       v-else-if="currentTab === 'history'"
+      ref="historyViewRef"
       :history="history"
       :loading="historyLoading"
       @prev-month="prevMonth"
       @next-month="nextMonth"
+      @toggle-favorite="handleToggleFavorite"
+    />
+
+    <FavoritesView
+      v-else-if="currentTab === 'favorites'"
+      :refresh-trigger="favoritesRefresh"
+      @toast="handleFavoritesToast"
     />
 
     <div v-if="toast.show" class="toast" :class="{ error: toast.isError }">
@@ -49,6 +64,7 @@
 import { ref, reactive, onMounted, watch } from 'vue'
 import TodayView from './components/TodayView.vue'
 import HistoryView from './components/HistoryView.vue'
+import FavoritesView from './components/FavoritesView.vue'
 
 const currentTab = ref('today')
 const loading = ref(false)
@@ -111,6 +127,9 @@ async function submitAnswer(answer) {
   }
 }
 
+const historyViewRef = ref(null)
+const favoritesRefresh = ref(0)
+
 const viewYear = ref(new Date().getFullYear())
 const viewMonth = ref(new Date().getMonth() + 1)
 
@@ -147,6 +166,46 @@ function nextMonth() {
     viewMonth.value++
   }
   loadHistory()
+}
+
+async function handleToggleFavorite(date, isFavorited) {
+  try {
+    if (isFavorited) {
+      const res = await fetch(`/api/favorites/${date}`, {
+        method: 'DELETE'
+      })
+      const json = await res.json()
+      if (json.success) {
+        showToast('已取消收藏')
+        if (historyViewRef.value) {
+          historyViewRef.value.updateFavoriteStatus(date, false)
+        }
+      } else {
+        showToast(json.message || '操作失败', true)
+      }
+    } else {
+      const res = await fetch('/api/favorites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date })
+      })
+      const json = await res.json()
+      if (json.success) {
+        showToast('收藏成功 ❤️')
+        if (historyViewRef.value) {
+          historyViewRef.value.updateFavoriteStatus(date, true)
+        }
+      } else {
+        showToast(json.message || '收藏失败', true)
+      }
+    }
+  } catch (e) {
+    showToast('网络错误', true)
+  }
+}
+
+function handleFavoritesToast(payload) {
+  showToast(payload.message, payload.isError)
 }
 
 onMounted(() => {

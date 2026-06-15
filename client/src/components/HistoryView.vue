@@ -58,7 +58,17 @@
     </div>
 
     <div v-if="selectedDay" class="day-detail">
-      <h4>📌 {{ formatFullDate(selectedDay.date) }}</h4>
+      <div class="day-detail-header">
+        <h4>📌 {{ formatFullDate(selectedDay.date) }}</h4>
+        <button
+          v-if="selectedDay.answered && selectedDay.answer"
+          class="favorite-btn"
+          :class="{ favorited: selectedDay.favorited }"
+          @click="toggleFavorite"
+        >
+          {{ selectedDay.favorited ? '❤️ 已收藏' : '🤍 收藏' }}
+        </button>
+      </div>
       <div v-if="selectedDay.hasQuestion">
         <p class="q-text">❓ {{ selectedDay.question }}</p>
         <div v-if="selectedDay.answered && selectedDay.answer">
@@ -81,7 +91,13 @@ const props = defineProps({
   loading: Boolean
 })
 
-defineEmits(['prev-month', 'next-month'])
+const emit = defineEmits(['prev-month', 'next-month', 'toggle-favorite'])
+
+function toggleFavorite() {
+  if (selectedDay.value) {
+    emit('toggle-favorite', selectedDay.value.date, selectedDay.value.favorited)
+  }
+}
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 const selectedDay = ref(null)
@@ -142,6 +158,22 @@ function formatFullDate(dateStr) {
   const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${weekdays[d.getDay()]}`
 }
+
+function updateFavoriteStatus(date, favorited) {
+  if (selectedDay.value && selectedDay.value.date === date) {
+    selectedDay.value.favorited = favorited
+  }
+  if (props.history?.calendar) {
+    const day = props.history.calendar.find(d => d.date === date)
+    if (day) {
+      day.favorited = favorited
+    }
+  }
+}
+
+defineExpose({
+  updateFavoriteStatus
+})
 
 watch(() => props.history, () => {
   selectedDay.value = null

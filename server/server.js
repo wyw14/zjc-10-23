@@ -118,7 +118,7 @@ app.get('/api/today', (req, res) => {
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ success: false, message: '服务器错�? });
+    res.status(500).json({ success: false, message: '服务器错误' });
   }
 });
 
@@ -151,7 +151,7 @@ app.post('/api/answer', (req, res) => {
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ success: false, message: '服务器错�? });
+    res.status(500).json({ success: false, message: '服务器错误' });
   }
 });
 
@@ -168,13 +168,15 @@ app.get('/api/history', (req, res) => {
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const entry = data.answers[dateStr];
+      const isFavorited = !!(data.favorites && data.favorites[dateStr]);
       calendar.push({
         date: dateStr,
         day: day,
         hasQuestion: !!entry,
         answered: !!(entry && entry.answered),
         answer: entry ? entry.answer : '',
-        question: entry ? entry.question : ''
+        question: entry ? entry.question : '',
+        favorited: isFavorited
       });
     }
 
@@ -216,7 +218,97 @@ app.get('/api/history', (req, res) => {
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ success: false, message: '服务器错�? });
+    res.status(500).json({ success: false, message: '服务器错误' });
+  }
+});
+
+app.get('/api/favorites', (req, res) => {
+  try {
+    const data = readData();
+    const { keyword } = req.query;
+    let favorites = data.favorites ? Object.values(data.favorites) : [];
+    
+    if (keyword && keyword.trim()) {
+      const kw = keyword.trim().toLowerCase();
+      favorites = favorites.filter(f => 
+        f.question.toLowerCase().includes(kw) || 
+        f.answer.toLowerCase().includes(kw)
+      );
+    }
+    
+    favorites.sort((a, b) => new Date(b.favoritedAt) - new Date(a.favoritedAt));
+    
+    res.json({
+      success: true,
+      data: favorites
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, message: '服务器错误' });
+  }
+});
+
+app.post('/api/favorites', (req, res) => {
+  try {
+    const { date } = req.body;
+    if (!date) {
+      return res.status(400).json({ success: false, message: '日期参数无效' });
+    }
+    
+    const data = readData();
+    const answer = data.answers[date];
+    
+    if (!answer || !answer.answered) {
+      return res.status(400).json({ success: false, message: '该日期没有可收藏的回答' });
+    }
+    
+    if (!data.favorites) {
+      data.favorites = {};
+    }
+    
+    if (data.favorites[date]) {
+      return res.status(400).json({ success: false, message: '该回答已收藏' });
+    }
+    
+    data.favorites[date] = {
+      date: date,
+      questionId: answer.questionId,
+      question: answer.question,
+      answer: answer.answer,
+      answeredAt: answer.answeredAt,
+      favoritedAt: new Date().toISOString()
+    };
+    
+    writeData(data);
+    res.json({
+      success: true,
+      data: data.favorites[date]
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, message: '服务器错误' });
+  }
+});
+
+app.delete('/api/favorites/:date', (req, res) => {
+  try {
+    const { date } = req.params;
+    const data = readData();
+    
+    if (!data.favorites || !data.favorites[date]) {
+      return res.status(404).json({ success: false, message: '收藏不存在' });
+    }
+    
+    delete data.favorites[date];
+    writeData(data);
+    
+    res.json({
+      success: true,
+      message: '已取消收藏'
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, message: '服务器错误' });
   }
 });
 
@@ -229,13 +321,13 @@ app.get('/api/question-bank', (req, res) => {
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ success: false, message: '服务器错�? });
+    res.status(500).json({ success: false, message: '服务器错误' });
   }
 });
 
 app.listen(PORT, () => {
-  console.log(`每日问答后端服务已启�? http://localhost:${PORT}`);
+  console.log(`每日问答后端服务已启动 http://localhost:${PORT}`);
   const data = readData();
   ensureTodayQuestion(data);
-  console.log(`今日问题已准备就�? ${data.currentQuestion.question}`);
+  console.log(`今日问题已准备就绪 ${data.currentQuestion.question}`);
 });
